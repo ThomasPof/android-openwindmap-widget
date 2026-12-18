@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Configurer le widget OpenWindMap"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        android:layout_marginBottom="16dp" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Rayon de recherche (km) :"
+        android:textSize="14sp" />
+
+    <EditText
+        android:id="@+id/et_search_radius"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:inputType="numberDecimal"
+        android:text="30"
+        android:imeOptions="actionDone" />
+
+    <TextView
+        android:id="@+id/tv_nearby_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="Recherche de votre position..."
+        android:textSize="13sp" />
+
+    <Spinner
+        android:id="@+id/sp_nearby_stations"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="16dp" />
+
+    <TextView
+        android:id="@+id/tv_manual_station_label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Ou saisir un ID de balise :"
+        android:textSize="14sp" />
+
+    <EditText
+        android:id="@+id/et_station_id"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="20dp"
+        android:hint="Ex. 2176"
+        android:inputType="number" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Unité de vitesse :"
+        android:textSize="14sp" />
+
+    <RadioGroup
+        android:id="@+id/rg_unit"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="24dp">
+
+        <RadioButton
+            android:id="@+id/rb_knots"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:checked="true"
+            android:text="Nœuds (kt)" />
+
+        <RadioButton
+            android:id="@+id/rb_kmh"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Kilomètres/heure (km/h)" />
+    </RadioGroup>
+
+    <Button
+        android:id="@+id/btn_save"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Enregistrer et ajouter le widget" />
+</LinearLayout>
