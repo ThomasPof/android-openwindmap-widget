@@ -1,5 +1,7 @@
 package com.example.windwidget
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -7,10 +9,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
+import androidx.core.app.NotificationCompat
 import androidx.work.*
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
@@ -110,16 +110,19 @@ class WindWidgetProvider : AppWidgetProvider() {
 
     private fun triggerImmediateUpdate(context: Context) {
         showLoadingState(context)
-        val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                performUpdate(context)
-            } catch (e: Exception) {
-                e.printStackTrace()
-            } finally {
-                pendingResult.finish()
-            }
-        }
+        val request = OneTimeWorkRequestBuilder<WindUpdateWorker>()
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            .setConstraints(
+                Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .build()
+            )
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "openwindmap_manual_refresh",
+            ExistingWorkPolicy.REPLACE,
+            request
+        )
     }
 
     private fun showLoadingState(context: Context) {
@@ -137,74 +140,31 @@ class WindWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    private fun performUpdate(context: Context) {
-        val manager = AppWidgetManager.getInstance(context)
-        val component = ComponentName(context, WindWidgetProvider::class.java)
-        val ids = manager.getAppWidgetIds(component)
-        if (ids.isEmpty()) return
-
-        try {
-            for (appWidgetId in ids) {
-                val stationId = WindWidgetPrefs.getStationId(context, appWidgetId)
-                val useKnots = WindWidgetPrefs.isKnots(context, appWidgetId)
-                val snapshot = OpenWindMapClient.fetchStationWithRetry(stationId, hoursBack = 4) ?: continue
-
-                val avgVal = OpenWindMapClient.convertSpeed(snapshot.currentAvgKmh, useKnots).toInt()
-                val maxVal = OpenWindMapClient.convertSpeed(snapshot.currentMaxKmh, useKnots).toInt()
-                val unit = OpenWindMapClient.unitLabel(useKnots)
-
-                val views = RemoteViews(context.packageName, widgetLayoutFor(context, appWidgetId)).apply {
-                    setTextViewText(R.id.tv_station_name, snapshot.name)
-
-                    val arrowBmp = WindChartRenderer.renderDirectionArrow(snapshot.currentHeading)
-                    setImageViewBitmap(R.id.iv_current_dir_arrow, arrowBmp)
-
-                    setTextViewText(R.id.tv_wind_avg, "$avgVal $unit")
-                    setTextViewText(R.id.tv_wind_max, "Raf: $maxVal $unit")
-                    setTextViewText(
-                        R.id.tv_wind_dir,
-                        "Dir: ${OpenWindMapClient.headingToCardinal(snapshot.currentHeading)}"
-                    )
-                    val timeStr = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
-                    setTextViewText(R.id.tv_updated, timeStr)
-
-                    // Masquer le spinner et réafficher l'heure mise à jour
-                    setViewVisibility(R.id.pb_loading, android.view.View.GONE)
-                    setViewVisibility(R.id.tv_updated, android.view.View.VISIBLE)
-
-                    val chart = WindChartRenderer.render(snapshot.history, useKnots, snapshot.currentHeading)
-                    setImageViewBitmap(R.id.iv_chart, chart)
-
-                    val refreshIntent = Intent(context, WindWidgetProvider::class.java).apply {
-                        action = ACTION_REFRESH
-                    }
-                    val pendingIntent = PendingIntent.getBroadcast(
-                        context, appWidgetId, refreshIntent,
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                    )
-                    setOnClickPendingIntent(R.id.widget_root, pendingIntent)
-
-                }
-
-                manager.updateAppWidget(appWidgetId, views)
-            }
-        } finally {
-            for (appWidgetId in ids) {
-                val views = RemoteViews(context.packageName, widgetLayoutFor(context, appWidgetId)).apply {
-                    setViewVisibility(R.id.pb_loading, android.view.View.GONE)
-                    setViewVisibility(R.id.tv_updated, android.view.View.VISIBLE)
-                }
-                manager.partiallyUpdateAppWidget(appWidgetId, views)
-            }
-        }
-    }
-
 }
 
 class WindUpdateWorker(
     appContext: Context,
     params: WorkerParameters
 ) : CoroutineWorker(appContext, params) {
+
+    override suspend fun getForegroundInfo(): ForegroundInfo {
+        val notificationId = 1001
+        val channelId = "wind_widget_refresh"
+        val notificationManager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channel = NotificationChannel(
+            channelId,
+            "Mise à jour du widget",
+            NotificationManager.IMPORTANCE_LOW
+        )
+        notificationManager.createNotificationChannel(channel)
+        val notification = NotificationCompat.Builder(applicationContext, channelId)
+            .setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setContentTitle("Mise à jour OpenWindMap")
+            .setContentText("Mise à jour des données météo...")
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build()
+        return ForegroundInfo(notificationId, notification)
+    }
 
     override suspend fun doWork(): Result {
         val manager = AppWidgetManager.getInstance(applicationContext)
