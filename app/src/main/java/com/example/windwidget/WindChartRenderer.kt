@@ -29,9 +29,9 @@ object WindChartRenderer {
             0f
         }
         val scaleMax = (rawMax * 1.15f)
-            .coerceAtLeast(if (useKnots) 10f else 15f)
-        val roundedMax = kotlin.math.ceil(scaleMax / 5f) * 5f
-        val roundedMid = roundedMax / 2f
+            .coerceAtLeast(if (useKnots) 12f else 18f)
+        val stepY = kotlin.math.ceil(scaleMax / 4f / 6f).coerceAtLeast(1f) * 5f
+        val roundedMax = stepY * 3f
 
         val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.argb(45, 255, 255, 255)
@@ -60,11 +60,12 @@ object WindChartRenderer {
         // Ligne d'axe Y (droite)
         canvas.drawLine(padLeft + plotW, padTop, padLeft + plotW, axisY, axisPaint)
 
-        // Graduations Y (Vitesse du vent) : Max, Médiane, 0
+        // Graduations Y (Vitesse du vent) : 4 graduations (Max, 2/3, 1/3, 0)
         val unitStr = if (useKnots) "kt" else "km/h"
         val yTicks = listOf(
             Pair(0f, roundedMax),
-            Pair(0.5f, roundedMid),
+            Pair(1f / 3f, stepY * 2f),
+            Pair(2f / 3f, stepY),
             Pair(1f, 0f)
         )
         for ((fraction, value) in yTicks) {
